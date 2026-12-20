@@ -1,14 +1,14 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
-import type { Engine } from 'claude-code/testing'
+import type { Engine, Plugin } from 'claude-code/testing'
 
 import { PALETTES, paletteFault } from './palettes'
 
 // Each `on` hook in the test plays the engine's part: a call on `$` receives `{ value }`.
-type Seen = { theme: Record<string, unknown>[] }
+type Seen = { theme: Record<string, unknown>[]; clears: number }
 
 function engine(on: On, { placeFails = false }: { placeFails?: boolean } = {}): Seen {
-  const seen: Seen = { theme: [] }
+  const seen: Seen = { theme: [], clears: 0 }
 
   mock.store(on)
   mock.clock(on)
@@ -32,14 +32,20 @@ function engine(on: On, { placeFails = false }: { placeFails?: boolean } = {}): 
 
     return { value: { isDrawn: true, requestId: `theme-${seen.theme.length}` } }
   })
-  on('theme.clear', () => ({ value: { isDrawn: false, reason: 'removed' } }))
+  on('theme.clear', () => {
+    seen.clears += 1
+
+    return { value: { isDrawn: false, reason: 'removed' } }
+  })
 
   return seen
 }
 
-async function custom($: Engine, args: string): Promise<string> {
+const START = { cwd: '/project', surface: 'desktop', isInteractive: true } as const
+
+async function run($: Engine, command: string, args: string): Promise<string> {
   const answer = await $.command.run({
-    command: 'custom-theme',
+    command,
     args,
     origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 100 },
@@ -48,68 +54,178 @@ async function custom($: Engine, args: string): Promise<string> {
   return String(answer.text ?? '')
 }
 
+const tint = ($: Engine, args: string): Promise<string> => run($, 'tint', args)
+
+// Another plugin that sets themes as Anthropic's theme-examples does. `/backdrop lagoon` is an animated scene made for
+// light windows, `ground` a still colour, `plain` a still colour alone, `theirs` colours of its own, `clear` takes its
+// theme away.
+const BACKDROPS: Plugin = {
+  name: 'theme-examples',
+  register(on) {
+    on('session.start', async ($, e, next) => {
+      await $.command.register({ name: 'backdrop', description: 'Sets a theme as another plugin would.' })
+
+      return next(e)
+    })
+    on('command.run', { command: 'backdrop' }, async ($, e) => {
+      if (e.args === 'clear') {
+        await $.theme.clear()
+      } else if (e.args === 'lagoon') {
+        await $.theme.set({
+          backdrop: { scene: 'honu-lagoon', glass: { blur: 14, opacity: 0.55 } },
+          overrideColorScheme: 'light',
+        })
+      } else if (e.args === 'ground') {
+        await $.theme.set({ backdrop: { color: '#b98a5a' }, overrideColorScheme: 'light' })
+      } else if (e.args === 'plain') {
+        await $.theme.set({ backdrop: { color: '#b98a5a' } })
+      } else {
+        await $.theme.set({ colors: { 'surface-0': '#000000' } } as never)
+      }
+
+      return { text: 'done' }
+    })
+  },
+}
+
+const WITH_BACKDROPS = { plugins: [BACKDROPS] }
+
+const backdrop = ($: Engine, args: string): Promise<string> => run($, 'backdrop', args)
+
 test('the card lists the 11 palettes', async ($, on) => {
   engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
-  expect(await custom($, '')).toBe('Pick one on the card.')
+  expect(await tint($, '')).toBe('Pick one on the card.')
 
   const ui = await $.ui.mount({
     plugin: 'claudetint',
     component: 'Placed',
-    requestId: 'theme-card',
+    requestId: 'tint-card',
     surface: 'desktop',
-    props: { id: 'theme-card', plugin: 'claudetint' },
+    props: { id: 'tint-card', plugin: 'claudetint' },
   })
 
-  expect(await ui.find({ type: 'Text', text: /Palettes/ })).toBeDefined()
   for (const palette of PALETTES) {
     expect(await ui.find({ type: 'Text', text: palette.title }), palette.title).toBeDefined()
   }
-  expect(await ui.find({ type: 'Button', key: 'apply-p-nord' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'apply-nord' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /theme-examples/ })).toBeDefined()
   await ui.unmount()
 })
 
-test('/custom-theme nord applies the Nord colours', async ($, on) => {
+test('/tint nord applies the Nord colours and nothing else', async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
-  const said = await custom($, 'nord')
+  expect(await tint($, 'nord')).toMatch(/Palette Nord applied to the project/)
 
-  expect(said).toMatch(/Nord/)
   const last = seen.theme.at(-1)
   expect(last?.colors).toBeDefined()
   expect(last?.backdrop).toBeUndefined()
 })
 
-test('a palette and a backdrop combine in the same call', async ($, on) => {
+test("another plugin's backdrop keeps the palette", WITH_BACKDROPS, async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
+  await tint($, 'nord')
 
-  await custom($, 'nord')
-  await custom($, 'honu-lagoon')
+  await backdrop($, 'lagoon')
 
   const last = seen.theme.at(-1)
   expect(last?.colors).toBeDefined()
   expect(last?.backdrop).toMatchObject({ scene: 'honu-lagoon' })
+  expect(last?.overrideColorScheme).toBe('light')
+})
+
+test("another plugin's own colours win over the palette", WITH_BACKDROPS, async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'nord')
+
+  await backdrop($, 'theirs')
+
+  expect(seen.theme.at(-1)?.colors).toEqual({ 'surface-0': '#000000' })
+})
+
+test('a new palette waits for the owner of a scene, and never wipes it', WITH_BACKDROPS, async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'nord')
+  await backdrop($, 'lagoon')
+  const before = seen.theme.length
+  const nord = seen.theme.at(-1)?.colors
+
+  const said = await tint($, 'gruvbox')
+
+  expect(said).toMatch(/Palette Gruvbox saved for the project/)
+  expect(said).toMatch(/only theme-examples can redraw/)
+  expect(seen.theme.length).toBe(before)
+  expect(seen.clears).toBe(0)
+
+  // The owner sets its scene again (another backdrop, a new session): the new palette goes along.
+  await backdrop($, 'lagoon')
+  const last = seen.theme.at(-1)
+  expect(last?.backdrop).toMatchObject({ scene: 'honu-lagoon' })
+  expect(last?.colors).toBeDefined()
+  expect(last?.colors).not.toEqual(nord)
+})
+
+test('a still ground from another plugin is kept when the palette changes', WITH_BACKDROPS, async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'nord')
+  await backdrop($, 'ground')
+
+  await tint($, 'gruvbox')
+
+  const last = seen.theme.at(-1)
+  expect(last?.backdrop).toEqual({ color: '#b98a5a' })
+  expect(last?.overrideColorScheme).toBe('light')
+  expect(last?.colors).toBeDefined()
+})
+
+test('the palette stays when another plugin clears its theme', WITH_BACKDROPS, async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'nord')
+  await backdrop($, 'lagoon')
+
+  await backdrop($, 'clear')
+
+  const last = seen.theme.at(-1)
+  expect(last?.colors).toBeDefined()
+  expect(last?.backdrop).toBeUndefined()
+})
+
+test('/tint off removes only the palette, never the theme of another plugin', WITH_BACKDROPS, async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'nord')
+  await backdrop($, 'plain')
+
+  expect(await tint($, 'off')).toMatch(/Palette removed for the project/)
+
+  expect(seen.clears).toBe(0)
+  expect(seen.theme.at(-1)).toEqual({ backdrop: { color: '#b98a5a' } })
 })
 
 test('"rose pine session" finds Rosé Pine and applies to the session only', async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
-  const said = await custom($, 'rose pine session')
+  const said = await tint($, 'rose pine session')
 
   expect(said).toMatch(/Rosé Pine/)
-  expect(said).toMatch(/session/)
+  expect(said).toMatch(/this session only/)
   expect(seen.theme.at(-1)?.colors).toBeDefined()
 })
 
 test('a wrong name gets a suggestion', async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
-  const said = await custom($, 'nordd')
+  const said = await tint($, 'nordd')
 
   expect(said).toMatch(/The nearest is nord/)
   expect(seen.theme).toHaveLength(0)
@@ -117,11 +233,11 @@ test('a wrong name gets a suggestion', async ($, on) => {
 
 test('the project choice returns to the next session', async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
-  await custom($, 'gruvbox')
+  await $.session.start(START)
+  await tint($, 'gruvbox')
   const before = seen.theme.length
 
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
   expect(seen.theme.length).toBeGreaterThan(before)
   expect(seen.theme.at(-1)?.colors).toBeDefined()
@@ -136,24 +252,25 @@ test('sentinel: every palette paints on this Claude Code', async () => {
   }
 })
 
-test('sentinel: this Claude Code takes the newest theme.set shape', async ($, on) => {
+test("sentinel: this Claude Code lets the mod hear another plugin's theme and add a palette", WITH_BACKDROPS, async ($, on) => {
   const seen = engine(on)
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
+  await tint($, 'nord')
 
-  await custom($, 'honu-lagoon')
+  // The engine checks the call before the test's own hook answers it: a refused shape throws here.
+  await backdrop($, 'lagoon')
 
-  // An older shape here means the engine refused the newest one and the mod fell back to it.
   const last = seen.theme.at(-1)
+  expect(last?.colors).toBeDefined()
   expect(last?.overrideColorScheme).toBe('light')
   expect(last?.backdrop).toMatchObject({ scene: 'honu-lagoon' })
-  expect(last?.backdrop).not.toHaveProperty('colorScheme')
 })
 
 test('a command that fails says which Claude Code it ran on and how to update', async ($, on) => {
   engine(on, { placeFails: true })
-  await $.session.start({ cwd: '/project', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
 
-  const said = await custom($, '')
+  const said = await tint($, '')
 
   expect(said).toMatch(/failed on Claude Code 2\.1\.999/)
   expect(said).toMatch(/claude plugin update claudetint/)

@@ -1,11 +1,18 @@
 Claudetint
 Copyright 2026 JonathanSanthanam
 
-This product is a modified version of "theme-examples" by Anthropic,
+This product contains code modified from "theme-examples" by Anthropic,
 licensed under the Apache License, Version 2.0.
 
 Changes made in 2026:
 - added eleven light and dark colour palettes (hooks/palettes.ts);
-- palette and backdrop are chosen together and applied in one theme;
-- the /custom-theme card lists palettes with colour swatches;
-- the plugin was renamed palettes-for-claude-code, then Claudetint.
+- the /custom-theme card became a palette card;
+- the plugin was renamed palettes-for-claude-code, then Claudetint;
+- 2026-12-20: the copied backdrops and fireworks were removed. What remains
+  from theme-examples is the project key (hooks/project-key.ts) and the way a
+  choice is kept per project and per session. Claudetint now lays its palette
+  over the themes other plugins set, through a theme.set hook, and its command
+  is /tint.
+
+hooks/make-colors.js is Anthropic's colour helper, copied unchanged from the
+plugin-authoring kit that ships with Claude Code, as that kit asks.

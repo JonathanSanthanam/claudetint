@@ -1,6 +1,6 @@
 {
   "name": "claudetint",
-  "description": "Eleven light and dark editor palettes, plus animated backdrops, for the Code tab of the Claude desktop app.",
+  "description": "Eleven light and dark editor palettes for the Code tab of the Claude desktop app, that stay on over any theme plugin's backdrop.",
   "owner": {
     "name": "JonathanSanthanam"
   },

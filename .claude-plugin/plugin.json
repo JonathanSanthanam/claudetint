@@ -1,8 +1,10 @@
 {
   "name": "claudetint",
-  "version": "0.2.0",
-  "description": "Eleven classic editor palettes (Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki, Monokai), light and dark, plus 20 animated backdrops, for the Code tab of the Claude desktop app. /custom-theme opens a card to pick one. A modified copy of Anthropic's theme-examples (Apache-2.0).",
-  "author": { "name": "JonathanSanthanam" },
+  "version": "0.3.0",
+  "description": "Eleven classic editor palettes (Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki, Monokai), light and dark, for the Code tab of the Claude desktop app. /tint opens a card to pick one. The palette stays on over the animated backdrops of Anthropic's theme-examples, or any other theme plugin.",
+  "author": {
+    "name": "JonathanSanthanam"
+  },
   "license": "Apache-2.0",
   "types": "./types/index.d.ts"
 }

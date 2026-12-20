@@ -55,11 +55,11 @@ test('the card lists the 11 palettes', async ($, on) => {
   expect(await custom($, '')).toBe('Pick one on the card.')
 
   const ui = await $.ui.mount({
-    plugin: 'palettes-for-claude-code',
+    plugin: 'claudetint',
     component: 'Placed',
     requestId: 'theme-card',
     surface: 'desktop',
-    props: { id: 'theme-card', plugin: 'palettes-for-claude-code' },
+    props: { id: 'theme-card', plugin: 'claudetint' },
   })
 
   expect(await ui.find({ type: 'Text', text: /Palettes/ })).toBeDefined()
@@ -156,5 +156,5 @@ test('a command that fails says which Claude Code it ran on and how to update', 
   const said = await custom($, '')
 
   expect(said).toMatch(/failed on Claude Code 2\.1\.999/)
-  expect(said).toMatch(/claude plugin update palettes-for-claude-code/)
+  expect(said).toMatch(/claude plugin update claudetint/)
 })

@@ -1,4 +1,4 @@
-palettes-for-claude-code
+Claudetint
 Copyright 2026 JonathanSanthanam
 
 This product is a modified version of "theme-examples" by Anthropic,
@@ -8,4 +8,4 @@ Changes made in 2026:
 - added eleven light and dark colour palettes (hooks/palettes.ts);
 - palette and backdrop are chosen together and applied in one theme;
 - the /custom-theme card lists palettes with colour swatches;
-- the plugin was renamed palettes-for-claude-code.
+- the plugin was renamed palettes-for-claude-code, then Claudetint.

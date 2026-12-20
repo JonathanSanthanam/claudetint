@@ -1,4 +1,4 @@
-// palettes-for-claude-code: a modified copy of theme-examples (Anthropic, Apache-2.0, v0.4.4). Changed on 2026-11-20: adds
+// Claudetint (first published as palettes-for-claude-code): a modified copy of theme-examples (Anthropic, Apache-2.0, v0.4.4). Changed on 2026-11-20: adds
 // 11 colour palettes (the app's colours) next to the 20 animated backdrops, with a card and answers that cover both.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeColors, Timer } from 'claude-code'
@@ -20,8 +20,8 @@ import { THEMES, sceneFault, sceneOf } from './themes'
 import type { Theme } from './themes'
 import type { ThemeChoice } from '../types'
 
-const PLUGIN = 'palettes-for-claude-code'
-const ISSUES = 'https://github.com/JonathanSanthanam/palettes-for-claude-code/issues'
+const PLUGIN = 'claudetint'
+const ISSUES = 'https://github.com/JonathanSanthanam/claudetint/issues'
 const CARD = 'theme-card'
 // Not `theme`: that is the engine's own command (the terminal colours).
 const COMMAND = 'custom-theme'
@@ -41,7 +41,7 @@ let showEnding: Timer | 'starting' | undefined
 let showCount = 0
 let previewEnding: Timer | undefined
 // The loader reads this reference: the two names stay written out as strings.
-const choice = atom({ plugin: 'palettes-for-claude-code', key: 'choice' } as const, {}, {
+const choice = atom({ plugin: 'claudetint', key: 'choice' } as const, {}, {
   shape: 'choice-1',
 })
 
@@ -1029,7 +1029,7 @@ export const register: Register = on => {
         description: 'Pick a colour palette or an animated backdrop. Without a name it opens the card with the list.',
       })
     } catch (error) {
-      void $.ui.toast(`palettes-for-claude-code: /${COMMAND} is not available (${String(error)})`)
+      void $.ui.toast(`claudetint: /${COMMAND} is not available (${String(error)})`)
     }
 
     try {
@@ -1038,7 +1038,7 @@ export const register: Register = on => {
         description: 'Fireworks. "auto off" turns the automatic ones off, "auto on" turns them back on.',
       })
     } catch (error) {
-      void $.ui.toast(`palettes-for-claude-code: /${FIREWORKS_COMMAND} is not available (${String(error)})`)
+      void $.ui.toast(`claudetint: /${FIREWORKS_COMMAND} is not available (${String(error)})`)
     }
 
     // A trial left in the state has lost its timer after a reload: remove it.

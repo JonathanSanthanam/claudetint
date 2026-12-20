@@ -1,12 +1,12 @@
 {
-  "name": "palettes-for-claude-code",
+  "name": "claudetint",
   "description": "Eleven light and dark editor palettes, plus animated backdrops, for the Code tab of the Claude desktop app.",
   "owner": {
     "name": "JonathanSanthanam"
   },
   "plugins": [
     {
-      "name": "palettes-for-claude-code",
+      "name": "claudetint",
       "source": "./"
     }
   ]

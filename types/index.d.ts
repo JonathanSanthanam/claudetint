@@ -1,4 +1,4 @@
-// palettes-for-claude-code: modified from theme-examples (Anthropic, Apache-2.0) on 2026-11-20 to add the palette choice.
+// Claudetint (first published as palettes-for-claude-code): modified from theme-examples (Anthropic, Apache-2.0) on 2026-11-20 to add the palette choice.
 export type ThemeChoice = {
   /** The animated backdrop the session shows, by its own choice or the project's; absent, none. */
   applied?: string
@@ -19,6 +19,6 @@ export type ThemeChoice = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'palettes-for-claude-code': { choice: Shaped<ThemeChoice> }
+    'claudetint': { choice: Shaped<ThemeChoice> }
   }
 }

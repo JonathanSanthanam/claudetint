@@ -1,6 +1,6 @@
-# palettes-for-claude-code
+# Claudetint
 
-[![Claude Code compatibility](https://github.com/JonathanSanthanam/palettes-for-claude-code/actions/workflows/claude-code-compat.yml/badge.svg)](https://github.com/JonathanSanthanam/palettes-for-claude-code/actions/workflows/claude-code-compat.yml)
+[![Claude Code compatibility](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml/badge.svg)](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml)
 
 Eleven classic editor palettes for the Code tab of the Claude desktop app: Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki and Monokai, each with a light and a dark variant. The 20 animated backdrops of Anthropic's `theme-examples` come along, and a palette and a backdrop can be combined.
 
@@ -11,7 +11,7 @@ Eleven classic editor palettes for the Code tab of the Claude desktop app: Rosé
 At the prompt of a terminal session:
 
 ```
-/plugin install palettes-for-claude-code --marketplace JonathanSanthanam/palettes-for-claude-code
+/plugin install claudetint --marketplace JonathanSanthanam/claudetint
 ```
 
 Answer `y` to add the marketplace, then pick a scope (user scope loads it in every session).
@@ -19,10 +19,12 @@ Answer `y` to add the marketplace, then pick a scope (user scope loads it in eve
 From a shell:
 
 ```
-claude plugin install palettes-for-claude-code --marketplace JonathanSanthanam/palettes-for-claude-code
+claude plugin install claudetint --marketplace JonathanSanthanam/claudetint
 ```
 
-In the desktop app, where `/plugin` does not run: click + next to the prompt box, then Plugins, Add marketplace with `JonathanSanthanam/palettes-for-claude-code`, then Add plugin.
+In the desktop app, where `/plugin` does not run: click + next to the prompt box, then Plugins, Add marketplace with `JonathanSanthanam/claudetint`, then Add plugin.
+
+Claudetint was first published as `palettes-for-claude-code`. If you installed it under that name, run `claude plugin uninstall palettes-for-claude-code`, then install `claudetint` as above.
 
 It uses the same `/custom-theme` command as `theme-examples`, so uninstall that one first:
 

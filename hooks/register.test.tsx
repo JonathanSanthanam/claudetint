@@ -5,10 +5,11 @@ import type { Engine, Plugin } from 'claude-code/testing'
 import { PALETTES, paletteFault } from './palettes'
 
 // Each `on` hook in the test plays the engine's part: a call on `$` receives `{ value }`.
-type Seen = { theme: Record<string, unknown>[]; clears: number }
+type Seen = { theme: Record<string, unknown>[]; clears: number; accent: string | undefined }
 
-function engine(on: On, { placeFails = false }: { placeFails?: boolean } = {}): Seen {
-  const seen: Seen = { theme: [], clears: 0 }
+// `accent` is what `defaults read -g AppleAccentColor` prints (2 is yellow); null is a host that is not a Mac.
+function engine(on: On, { placeFails = false, accent = '2' }: { placeFails?: boolean; accent?: string | null } = {}): Seen {
+  const seen: Seen = { theme: [], clears: 0, accent: accent ?? undefined }
 
   mock.store(on)
   mock.clock(on)
@@ -37,6 +38,12 @@ function engine(on: On, { placeFails = false }: { placeFails?: boolean } = {}): 
 
     return { value: { isDrawn: false, reason: 'removed' } }
   })
+  on('process.run', (_, e) => {
+    if (e.argv[0] !== 'defaults' || seen.accent === undefined) throw new Error('spawn defaults ENOENT')
+
+    return { value: { exitCode: 0, stdout: `${seen.accent}\n`, stderr: '' } } as never
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
 
   return seen
 }
@@ -92,7 +99,7 @@ const WITH_BACKDROPS = { plugins: [BACKDROPS] }
 
 const backdrop = ($: Engine, args: string): Promise<string> => run($, 'backdrop', args)
 
-test('the card lists the 11 palettes', async ($, on) => {
+test('the card lists the 11 palettes and the Mac\'s own', async ($, on) => {
   engine(on)
   await $.session.start(START)
 
@@ -109,6 +116,7 @@ test('the card lists the 11 palettes', async ($, on) => {
   for (const palette of PALETTES) {
     expect(await ui.find({ type: 'Text', text: palette.title }), palette.title).toBeDefined()
   }
+  expect(await ui.find({ type: 'Text', text: 'Your Mac (Yellow)' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'apply-nord' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /theme-examples/ })).toBeDefined()
   await ui.unmount()
@@ -208,6 +216,37 @@ test('/tint off removes only the palette, never the theme of another plugin', WI
 
   expect(seen.clears).toBe(0)
   expect(seen.theme.at(-1)).toEqual({ backdrop: { color: '#b98a5a' } })
+})
+
+test("/tint mac paints the Mac's own palette from its accent colour", async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+
+  expect(await tint($, 'mac')).toMatch(/Palette Your Mac \(Yellow\) applied to the project/)
+  expect(seen.theme.at(-1)?.colors).toBeDefined()
+  expect(await tint($, 'list')).toMatch(/mac: Your Mac \(Yellow\)/)
+})
+
+test("the Mac's palette follows a new accent colour at the next turn", async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await tint($, 'mac')
+  const yellow = seen.theme.at(-1)?.colors
+
+  seen.accent = '5'
+  await $.prompt.submit({ text: 'hello', wait: false, origin: { kind: 'composer' } } as never)
+
+  expect(seen.theme.at(-1)?.colors).toBeDefined()
+  expect(seen.theme.at(-1)?.colors).not.toEqual(yellow)
+})
+
+test('a host that is not a Mac says why it cannot paint the Mac palette', async ($, on) => {
+  const seen = engine(on, { accent: null })
+  await $.session.start(START)
+
+  expect(await tint($, 'mac')).toMatch(/only when Claude Code runs on a Mac/)
+  expect(seen.theme).toHaveLength(0)
+  expect(await tint($, 'list')).not.toMatch(/Your Mac/)
 })
 
 test('"rose pine session" finds Rosé Pine and applies to the session only', async ($, on) => {

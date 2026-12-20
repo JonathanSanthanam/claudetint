@@ -4,6 +4,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs, Timer } from 'claude-code'
 
+import { MAC_ID, accentOf, macPalette } from './mac'
 import { PALETTES, colorsOf, paletteFault } from './palettes'
 import type { Palette } from './palettes'
 import { keyToWrite, keysToClear, keysToRead, projectKeyFor } from './project-key'
@@ -28,8 +29,43 @@ const choice = atom({ plugin: 'claudetint', key: 'choice' } as const, {}, {
   shape: 'tint-1',
 })
 
+// The Mac's own palette, made from its accent colour: read at each start and, while it is the palette due, at each turn.
+// Undefined before the first read, and where the host is not a Mac.
+let mac: Palette | undefined
+let isMacRead = false
+
+/** Reads the Mac's accent colour (System Settings → Appearance). A host without `defaults` is not a Mac: no palette. */
+async function readMac($: EngineInterface): Promise<void> {
+  try {
+    const { exitCode, stdout } = await $.process.run(['defaults', 'read', '-g', 'AppleAccentColor'], { timeoutMs: 5000 })
+
+    mac = macPalette(accentOf(exitCode, stdout))
+  } catch {
+    mac = undefined
+  }
+
+  isMacRead = true
+}
+
+/** Reads the accent once, the first time any step needs it. */
+async function knowMac($: EngineInterface): Promise<void> {
+  if (!isMacRead) {
+    await readMac($)
+  }
+}
+
+/** The palettes the card and the list show: the Mac's first, where there is one. */
+function allPalettes(): readonly Palette[] {
+  return mac === undefined ? PALETTES : [mac, ...PALETTES]
+}
+
 function paletteOf(id: string | undefined): Palette | undefined {
-  return PALETTES.find(palette => palette.id === id)
+  return id === MAC_ID ? mac : PALETTES.find(palette => palette.id === id)
+}
+
+/** A name this mod may have stored: the Mac's palette counts before its accent has been read. */
+function isPaletteId(id: unknown): id is string {
+  return id === MAC_ID || PALETTES.some(palette => palette.id === id)
 }
 
 /** The words of an error. */
@@ -47,10 +83,19 @@ function keyOf(text: string): string {
     .replace(/^-|-$/g, '')
 }
 
-/** The palette the person named: "rosepine", "rose pine", "Rosé Pine" and "tokyo night" all work. */
-function paletteNamed(text: string): Palette | undefined {
+const MAC_WORDS = ['mac', 'macos', 'your-mac', 'my-mac', 'system', 'accent']
+
+/**
+ * The palette the person named: "rosepine", "rose pine", "Rosé Pine" and "tokyo night" all work; "mac" is the Mac's own,
+ * answered by its id even on a host that is not a Mac, so the command can say why it cannot be applied.
+ */
+function paletteNamed(text: string): Palette | string | undefined {
   const key = keyOf(text)
   const joined = key.replace(/-/g, '')
+
+  if (MAC_WORDS.includes(key)) {
+    return mac ?? MAC_ID
+  }
 
   return PALETTES.find(palette => palette.id === joined || keyOf(palette.title) === key)
 }
@@ -80,7 +125,7 @@ function nearestName(text: string): string | undefined {
 
   if (key === '') return undefined
 
-  const nearest = PALETTES.map(palette => ({ name: palette.id, edits: editsBetween(key, palette.id) })).sort(
+  const nearest = allPalettes().map(palette => ({ name: palette.id, edits: editsBetween(key, palette.id) })).sort(
     (one, other) => one.edits - other.edits,
   )[0]
 
@@ -88,7 +133,7 @@ function nearestName(text: string): string | undefined {
     return nearest.name
   }
 
-  return PALETTES.find(palette => palette.id.startsWith(key))?.id
+  return allPalettes().find(palette => palette.id.startsWith(key))?.id
 }
 
 const BACKDROPS_NOTE =
@@ -97,8 +142,8 @@ const BACKDROPS_NOTE =
 /** The full list, by the name to type. */
 function paletteList(): string {
   return [
-    `Palettes (${PALETTES.length}):`,
-    ...PALETTES.map(palette => `  ${palette.id}: ${palette.title}`),
+    `Palettes (${allPalettes().length}):`,
+    ...allPalettes().map(palette => `  ${palette.id}: ${palette.title}`),
     `/${COMMAND} <name> applies one to the project; add "session" to keep it to this session. /${COMMAND} off removes it.`,
     BACKDROPS_NOTE,
   ].join('\n')
@@ -118,7 +163,7 @@ function isOwnedTheme(theme: ThemeSetArgs): boolean {
 
 /** The palette the session shows: the one on trial, else the one due. */
 function shownPalette(now: TintChoice): string | undefined {
-  return paletteOf(now.preview)?.id ?? paletteOf(now.palette)?.id
+  return isPaletteId(now.preview) ? now.preview : isPaletteId(now.palette) ? now.palette : undefined
 }
 
 /** Sets a theme; an engine without the theme noun draws nothing, and the answer says so. */
@@ -254,7 +299,7 @@ function paletteFromStored(stored: unknown): string | null | undefined {
 
   const palette = (stored as { palette?: unknown }).palette
 
-  return typeof palette === 'string' && paletteOf(palette) !== undefined ? palette : null
+  return isPaletteId(palette) ? palette : null
 }
 
 /** The session's own choice, if it made one. */
@@ -314,6 +359,8 @@ async function projectChoice($: EngineInterface): Promise<string | undefined> {
  * can set its theme before this mod's own start has run.
  */
 async function duePalette($: EngineInterface): Promise<string | undefined> {
+  await knowMac($)
+
   const now = await read($, choice)
 
   if (now.scope !== undefined || now.preview !== undefined) {
@@ -414,6 +461,14 @@ type Picked = { fault: string } | { fault: undefined; painted: Painted }
  * then saved. If the save fails, the window goes back to what it showed, so what is seen and what is said agree.
  */
 async function apply($: EngineInterface, id: string | undefined, forProject: boolean): Promise<Picked> {
+  if (id === MAC_ID) {
+    await readMac($)
+
+    if (mac === undefined) {
+      return { fault: "Your Mac's accent colour can be read only when Claude Code runs on a Mac." }
+    }
+  }
+
   const palette = paletteOf(id)
   const problem = palette === undefined ? undefined : paletteFault(palette)
 
@@ -596,8 +651,12 @@ function card($: EngineInterface, elements: CardElements, now: TintChoice) {
           Close
         </Button>
       </Box>
-      <Text dimColor>Palettes change the app's colours. The first swatch is light, the second dark.</Text>
-      {PALETTES.map(palette => {
+      <Text dimColor>
+        {mac === undefined
+          ? "Palettes change the app's colours. The first swatch is light, the second dark."
+          : "Palettes change the app's colours. The first swatch is light, the second dark. Your Mac follows the accent colour set in System Settings."}
+      </Text>
+      {allPalettes().map(palette => {
         const isApplied = now.palette === palette.id
 
         return (
@@ -646,6 +705,7 @@ export const register: Register = on => {
       await update($, choice, (was): TintChoice => ({ ...was, preview: undefined }))
     }
 
+    await quietly($, () => readMac($))
     await quietly($, () => followChoice($))
     // Set again at every start: a plugin that reloads takes its theme with it.
     await quietly($, () => showDue($, true))
@@ -658,7 +718,16 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     await quietly($, async () => {
       await followChoice($)
-      await showDue($, false)
+
+      // The Mac's palette follows its accent colour: a change in System Settings shows at the next turn.
+      const isMacDue = shownPalette(await read($, choice)) === MAC_ID
+      const before = mac?.light.sage
+
+      if (isMacDue) {
+        await readMac($)
+      }
+
+      await showDue($, isMacDue && mac?.light.sage !== before)
     })
 
     return next(e)
@@ -719,9 +788,10 @@ export const register: Register = on => {
     }
 
     const isOff = OFF_WORDS.includes(key)
-    const palette = isOff ? undefined : paletteNamed(name)
+    const named = isOff ? undefined : paletteNamed(name)
+    const id = typeof named === 'string' ? named : named?.id
 
-    if (!isOff && palette === undefined) {
+    if (!isOff && id === undefined) {
       const nearest = nearestName(name)
 
       return {
@@ -732,13 +802,13 @@ export const register: Register = on => {
       }
     }
 
-    const picked = await apply($, palette?.id, forProject)
+    const picked = await apply($, id, forProject)
 
     if (picked.fault !== undefined) {
       return { text: picked.fault }
     }
 
-    return { text: pickedText(palette?.id, forProject, picked.painted) }
+    return { text: pickedText(id, forProject, picked.painted) }
   }).catch(async ($, _e, next) => ({ text: await failedText($, COMMAND, next.error?.message) }))
 
   on('ui.render', { component: 'Placed' }, async ($, e, next) => {

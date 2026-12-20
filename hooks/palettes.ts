@@ -218,12 +218,13 @@ function buildWith(palette: Palette, darkInk: string): { theme: ThemeColors; pro
 
 const built = new Map<string, ThemeColors>()
 
-/** A palette's colours, made the first time they are needed. */
+/** A palette's colours, made the first time they are needed. Keyed by its accents too: the Mac's palette changes with them. */
 export function colorsOf(palette: Palette): ThemeColors {
-  const ready = built.get(palette.id)
+  const key = `${palette.id}:${palette.light.sage}:${palette.dark.sage}`
+  const ready = built.get(key)
   if (ready !== undefined) return ready
   const { theme } = buildPalette(palette)
-  built.set(palette.id, theme)
+  built.set(key, theme)
   return theme
 }
 

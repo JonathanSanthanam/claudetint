@@ -4,7 +4,7 @@
 
 [![Claude Code compatibility](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml/badge.svg)](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml)
 
-Eleven classic editor palettes for the Code tab of the Claude desktop app: Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki and Monokai, each with a light and a dark variant.
+Eleven classic editor palettes for the Code tab of the Claude desktop app: Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki and Monokai, each with a light and a dark variant. A twelfth, Your Mac, is made from the accent colour you picked in macOS.
 
 Claudetint changes the colours and nothing else. Keep Anthropic's `theme-examples` plugin for the animated backdrops: when it sets a backdrop, Claudetint lays your palette over it instead of replacing it.
 
@@ -34,6 +34,7 @@ Claudetint needs a Claude Code build with mods (function-hook plugins) and the d
 
 - `/tint` opens a card with every palette and a light and a dark swatch. Each row has **Apply** (this project), **This session only**, and **Try** (20 seconds).
 - `/tint nord` applies a palette by name. Add `session` as the last word to keep it to this session: `/tint rose pine session`.
+- `/tint mac` paints the app in Apple's greys with your accent colour (System Settings → Appearance → Accent colour). Change the accent and the app follows at your next message.
 - `/tint list` names them all. `/tint off` removes the palette.
 
 ![The same window in Solarized, Rosé Pine, Nord and Catppuccin](images/palettes.png)

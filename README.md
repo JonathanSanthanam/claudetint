@@ -12,7 +12,9 @@ Claudetint changes the colours and nothing else. Keep Anthropic's `theme-example
 
 ## Install
 
-At the prompt of a terminal session:
+You can ask your AI agent: "Install Claudetint from github.com/JonathanSanthanam/claudetint." Claude, Codex and other agents find their steps in [INSTALL.md](INSTALL.md) and [AGENTS.md](AGENTS.md).
+
+By hand, at the prompt of a terminal session:
 
 ```
 /plugin install claudetint --marketplace JonathanSanthanam/claudetint

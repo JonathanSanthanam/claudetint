@@ -1,5 +1,7 @@
 # palettes-for-claude-code
 
+[![Claude Code compatibility](https://github.com/JonathanSanthanam/palettes-for-claude-code/actions/workflows/claude-code-compat.yml/badge.svg)](https://github.com/JonathanSanthanam/palettes-for-claude-code/actions/workflows/claude-code-compat.yml)
+
 Eleven classic editor palettes for the Code tab of the Claude desktop app: Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki and Monokai, each with a light and a dark variant. The 20 animated backdrops of Anthropic's `theme-examples` come along, and a palette and a backdrop can be combined.
 
 ![The /custom-theme card, trying Gruvbox](images/hero.png)
@@ -28,7 +30,7 @@ It uses the same `/custom-theme` command as `theme-examples`, so uninstall that 
 claude plugin uninstall theme-examples@claude-plugins-official
 ```
 
-Needs a Claude Code build with mods (function-hook plugins) and the desktop app's Code tab for the colours.
+Needs a Claude Code build with mods (function-hook plugins) and the desktop app's Code tab for the colours. A check runs every day against the newest Claude Code release and opens an issue when an update breaks the mod.
 
 ## Use
 

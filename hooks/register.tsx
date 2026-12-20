@@ -21,6 +21,7 @@ import type { Theme } from './themes'
 import type { ThemeChoice } from '../types'
 
 const PLUGIN = 'palettes-for-claude-code'
+const ISSUES = 'https://github.com/JonathanSanthanam/palettes-for-claude-code/issues'
 const CARD = 'theme-card'
 // Not `theme`: that is the engine's own command (the terminal colours).
 const COMMAND = 'custom-theme'
@@ -592,6 +593,25 @@ async function quietly($: EngineInterface, step: () => Promise<void>): Promise<v
   }
 }
 
+/**
+ * What a command says when its hook failed on this engine: why, which Claude Code it ran on, and where to go next. A
+ * failure here is most often a Claude Code update that changed the calls the mod makes.
+ */
+async function failedText($: EngineInterface, command: string, why: string | undefined): Promise<string> {
+  let version = ''
+
+  try {
+    version = ` ${(await $.session.version()).version}`
+  } catch {
+    // An engine without this call: the version stays unsaid.
+  }
+
+  return (
+    `/${command} failed on Claude Code${version}${why === undefined ? '' : ` (${why})`}. ` +
+    `Update the mod with \`claude plugin update ${PLUGIN}\`, or report it at ${ISSUES}.`
+  )
+}
+
 /** What is said where a theme is set but no surface draws it. */
 function unshownNote(isSaved: boolean): string {
   return isSaved ? KEPT_UNSHOWN : `${UNSHOWN}.`
@@ -1039,11 +1059,12 @@ export const register: Register = on => {
   })
 
   // The start of a turn: an open session picks up the change another one made to the project.
+  // Whatever fails above, the prompt goes through: `next` in a catch replays a call already made, or makes the one missed.
   on('prompt.submit', async ($, e, next) => {
     await quietly($, () => followChoice($))
 
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: COMMAND }, async ($, e) => {
     const words = e.args.trim().split(/\s+/).filter(word => word !== '')
@@ -1115,9 +1136,11 @@ export const register: Register = on => {
     const said = pickedText(change, forProject)
 
     return { text: picked.isUnshown ? `${said} ${unshownNote(forProject)}` : said }
-  })
+  }).catch(async ($, _e, next) => ({ text: await failedText($, COMMAND, next.error?.message) }))
 
-  on('command.run', { command: FIREWORKS_COMMAND }, async ($, e) => ({ text: await fireworksCommand($, e.args) }))
+  on('command.run', { command: FIREWORKS_COMMAND }, async ($, e) => ({ text: await fireworksCommand($, e.args) })).catch(
+    async ($, _e, next) => ({ text: await failedText($, FIREWORKS_COMMAND, next.error?.message) }),
+  )
 
   // Every block of the model's reply passes through here once, as text, before it is saved.
   on('session.append', { door: 'response' }, async ($, e, next) => {
@@ -1130,7 +1153,7 @@ export const register: Register = on => {
     }
 
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     // Only a window has room behind the chat, and only its table has `Svg`.

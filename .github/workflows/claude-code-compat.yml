@@ -1,0 +1,62 @@
+# Checks the mod against the newest Claude Code every day, and on every push.
+# A scheduled run that fails opens an issue naming the Claude Code version that broke it.
+name: Claude Code compatibility
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Claude Code ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [latest, stable]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Claude Code
+        run: npm install -g "@anthropic-ai/claude-code@${{ matrix.channel }}"
+
+      - name: Read its version
+        id: version
+        run: |
+          version="$(claude --version | cut -d' ' -f1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Checked on Claude Code $version (${{ matrix.channel }})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate the plugin
+        run: claude plugin validate .
+
+      - name: Run the tests and the sentinels
+        run: claude plugin test .
+
+      - name: Open an issue when a release breaks the mod
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          CHANNEL: ${{ matrix.channel }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Claude Code ${VERSION:-unknown} breaks the mod"
+          open="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')"
+          if [ "$open" != "0" ]; then
+            echo "An open issue already reports this version."
+            exit 0
+          fi
+          gh issue create --title "$title" --body "@$OWNER the daily check failed on Claude Code ${VERSION:-unknown} ($CHANNEL). See the run: $RUN_URL"

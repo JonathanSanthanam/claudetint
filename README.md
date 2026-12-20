@@ -1,3 +1,5 @@
+<p align="center"><img src=".claude-plugin/icon.png" width="120" alt="Claudetint logo: three colour swatch cards fanned out"></p>
+
 # Claudetint
 
 [![Claude Code compatibility](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml/badge.svg)](https://github.com/JonathanSanthanam/claudetint/actions/workflows/claude-code-compat.yml)

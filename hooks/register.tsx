@@ -777,8 +777,11 @@ export const register: Register = on => {
 
     if (name === '') {
       const placed = await $.ui.place({ id: CARD })
+      // A row with a request id stands in the transcript even while no window draws it yet (a new session whose first
+      // message is this command): the window draws it once it attaches, so a band too would show the card twice.
+      const isRowStanding = placed.isPlaced || placed.requestId !== undefined
 
-      await update($, choice, (was): TintChoice => ({ ...was, cardInBand: !placed.isPlaced, cardAway: false }))
+      await update($, choice, (was): TintChoice => ({ ...was, cardInBand: !isRowStanding, cardAway: false }))
 
       return { text: 'Pick one on the card.' }
     }

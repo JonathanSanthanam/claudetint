@@ -8,7 +8,14 @@ import { PALETTES, paletteFault } from './palettes'
 type Seen = { theme: Record<string, unknown>[]; clears: number; accent: string | undefined }
 
 // `accent` is what `defaults read -g AppleAccentColor` prints (2 is yellow); null is a host that is not a Mac.
-function engine(on: On, { placeFails = false, accent = '2' }: { placeFails?: boolean; accent?: string | null } = {}): Seen {
+// `placed` is what `$.ui.place` answers: drawn now, `later` (the row stands for a window yet to attach, as in a new
+// session whose first message is the command), or `never` (no row stands at all).
+type Placing = 'now' | 'later' | 'never'
+
+function engine(
+  on: On,
+  { placeFails = false, accent = '2', placed = 'now' }: { placeFails?: boolean; accent?: string | null; placed?: Placing } = {},
+): Seen {
   const seen: Seen = { theme: [], clears: 0, accent: accent ?? undefined }
 
   mock.store(on)
@@ -17,6 +24,8 @@ function engine(on: On, { placeFails = false, accent = '2' }: { placeFails?: boo
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.place', () => {
     if (placeFails) throw new Error('the card cannot be placed')
+    if (placed === 'later') return { value: { isPlaced: false, requestId: 'card', reason: 'no surface attached yet' } }
+    if (placed === 'never') return { value: { isPlaced: false, reason: 'no conversation' } }
 
     return { value: { isPlaced: true, requestId: 'card' } }
   })
@@ -120,6 +129,61 @@ test('the card lists the 11 palettes and the Mac\'s own', async ($, on) => {
   expect(await ui.find({ type: 'Button', key: 'apply-nord' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /theme-examples/ })).toBeDefined()
   await ui.unmount()
+})
+
+// The props the engine hands the band above the prompt, as a desktop window would.
+const BAND = {
+  hasSurvey: false,
+  isCollapsed: false,
+  isWorking: false,
+  maxRows: 40,
+  bodyColumns: 100,
+  scroll: { offset: 0, bodyRows: 40 },
+  view: {},
+}
+
+// What a mounted site is asked here: whether it shows a text, then to go.
+type Shown = { find(query: { type: 'Text'; text: string }): Promise<unknown>; unmount(): Promise<void> }
+
+// Mounts the card where the transcript draws it and the band above the prompt: says whether each shows the palettes.
+async function cardsShown($: Engine): Promise<{ placed: boolean; band: boolean }> {
+  const shows = async (ui: Shown): Promise<boolean> => {
+    const found = (await ui.find({ type: 'Text', text: 'Nord' })) !== undefined
+
+    await ui.unmount()
+
+    return found
+  }
+  const placed = await shows(
+    await $.ui.mount({
+      plugin: 'claudetint',
+      component: 'Placed',
+      requestId: 'tint-card',
+      surface: 'desktop',
+      props: { id: 'tint-card', plugin: 'claudetint' },
+    }),
+  )
+  const band = await shows(
+    await $.ui.mount({ plugin: 'claudetint', component: 'AbovePrompt', requestId: 'band', surface: 'desktop', props: BAND }),
+  )
+
+  return { placed, band }
+}
+
+test('/tint as the first message of a new session shows the card once, not twice', async ($, on) => {
+  engine(on, { placed: 'later' })
+  await $.session.start(START)
+  await tint($, '')
+
+  expect(await cardsShown($)).toEqual({ placed: true, band: false })
+})
+
+test('with no row to stand in, the card goes above the prompt', async ($, on) => {
+  engine(on, { placed: 'never' })
+  await $.session.start(START)
+  await tint($, '')
+
+  expect((await cardsShown($)).band).toBe(true)
 })
 
 test('/tint nord applies the Nord colours and nothing else', async ($, on) => {

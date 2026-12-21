@@ -1,6 +1,6 @@
 {
   "name": "claudetint",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Eleven classic editor palettes (Rosé Pine, Gruvbox, Tokyo Night, Nord, Catppuccin, Kanagawa, Solarized, Ayu, Everforest, Flexoki, Monokai), light and dark, plus one made from your Mac's accent colour, for the Code tab of the Claude desktop app. /tint opens a card to pick one. The palette stays on over the animated backdrops of Anthropic's theme-examples, or any other theme plugin.",
   "author": {
     "name": "JonathanSanthanam"

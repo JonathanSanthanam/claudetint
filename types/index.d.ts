@@ -23,7 +23,7 @@ export type TintChoice = {
   shown?: string
   /** Another plugin's theme on screen, if any. */
   standing?: Standing
-  /** The card sits above the prompt: the surface does not draw placed rows yet. */
+  /** The card sits above the prompt: no row stands in the transcript to draw it. */
   cardInBand?: boolean
   /** The placed card has been closed: whoever draws it passes until the command opens it again. */
   cardAway?: boolean
